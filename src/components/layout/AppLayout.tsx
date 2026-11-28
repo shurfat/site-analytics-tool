@@ -7,6 +7,8 @@ import {
   Database,
   ShieldCheck,
   LogOut,
+  TrendingUp,
+  AlertTriangle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/auth/AuthProvider";
@@ -21,6 +23,8 @@ import { usePrivacyMode } from "@/lib/privacy";
 const NAV = [
   { to: "/", label: "Overview", icon: LayoutDashboard, end: true },
   { to: "/sites", label: "Sites", icon: Globe, end: false },
+  { to: "/organic", label: "Organic & Conversions", icon: TrendingUp, end: false },
+  { to: "/problems", label: "Problem Pages", icon: AlertTriangle, end: false },
   { to: "/sync-runs", label: "Sync history", icon: History, end: false },
   { to: "/system", label: "System", icon: Database, end: false },
   {

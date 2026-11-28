@@ -28,6 +28,16 @@ const SiteDetailPage = lazy(() =>
     default: m.SiteDetailPage,
   })),
 );
+const OrganicPage = lazy(() =>
+  import("@/features/organic/OrganicPage").then((m) => ({
+    default: m.OrganicPage,
+  })),
+);
+const ProblemsPage = lazy(() =>
+  import("@/features/problems/ProblemsPage").then((m) => ({
+    default: m.ProblemsPage,
+  })),
+);
 const SyncRunsPage = lazy(() =>
   import("@/features/sync-runs/SyncRunsPage").then((m) => ({
     default: m.SyncRunsPage,
@@ -137,6 +147,8 @@ export const router = createBrowserRouter(
             { path: "/", element: <OverviewPage /> },
             { path: "/sites", element: <SitesPage /> },
             { path: "/sites/:siteId", element: <SiteDetailPage /> },
+            { path: "/organic", element: <OrganicPage /> },
+            { path: "/problems", element: <ProblemsPage /> },
             { path: "/sync-runs", element: <SyncRunsPage /> },
             { path: "/system", element: <SystemPage /> },
             { path: "/settings/security", element: <SecuritySettingsPage /> },
