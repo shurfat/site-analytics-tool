@@ -88,3 +88,16 @@ export async function getCrawlProgress() {
   );
   return rows;
 }
+
+export interface LeadUsers {
+  site_id: string;
+  range_days: number;
+  period: "cur" | "prev";
+  organic_users: number;
+  lead_users: number;
+  whatsapp_users: number;
+  form_users: number;
+  call_users: number;
+}
+export const getLeadUsers = () =>
+  fetchAll<LeadUsers>("organic_lead_users", (q) => q);
