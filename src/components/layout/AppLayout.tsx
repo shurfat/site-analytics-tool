@@ -10,6 +10,7 @@ import {
   TrendingUp,
   AlertTriangle,
   Sparkles,
+  Wrench,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/auth/AuthProvider";
@@ -26,6 +27,7 @@ const NAV = [
   { to: "/sites", label: "Sites", icon: Globe, end: false },
   { to: "/organic", label: "Organic & Conversions", icon: TrendingUp, end: false },
   { to: "/problems", label: "Problem Pages", icon: AlertTriangle, end: false },
+  { to: "/technical", label: "Technical & UX", icon: Wrench, end: false },
   { to: "/ai", label: "AI Visibility", icon: Sparkles, end: false },
   { to: "/sync-runs", label: "Sync history", icon: History, end: false },
   { to: "/system", label: "System", icon: Database, end: false },

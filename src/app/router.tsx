@@ -38,6 +38,11 @@ const AiVisibilityPage = lazy(() =>
     default: m.AiVisibilityPage,
   })),
 );
+const TechnicalPage = lazy(() =>
+  import("@/features/technical/TechnicalPage").then((m) => ({
+    default: m.TechnicalPage,
+  })),
+);
 const ProblemsPage = lazy(() =>
   import("@/features/problems/ProblemsPage").then((m) => ({
     default: m.ProblemsPage,
@@ -155,6 +160,7 @@ export const router = createBrowserRouter(
             { path: "/organic", element: <OrganicPage /> },
             { path: "/problems", element: <ProblemsPage /> },
             { path: "/ai", element: <AiVisibilityPage /> },
+            { path: "/technical", element: <TechnicalPage /> },
             { path: "/sync-runs", element: <SyncRunsPage /> },
             { path: "/system", element: <SystemPage /> },
             { path: "/settings/security", element: <SecuritySettingsPage /> },

@@ -126,3 +126,75 @@ export interface AiReadiness {
   pages_rich: number;
 }
 export const getAiReadiness = () => fetchAll<AiReadiness>("ai_readiness", (q) => q);
+
+export interface TechCheck {
+  site_id: string;
+  checked_at: string;
+  data: {
+    http_to_https: boolean;
+    alt_host_ok: boolean | null;
+    alt_host_detail: string;
+    ttfb_ms: number;
+    compression: string;
+    not_found_status: number;
+    robots_status: number;
+    sitemap_in_robots: boolean;
+    sitemap_status: number;
+    sitemap_entries: number;
+    security_headers: string[];
+    cache: string;
+    server: string;
+  };
+}
+export const getTechChecks = () => fetchAll<TechCheck>("tech_checks", (q) => q);
+export interface LabSpeed {
+  site_id: string;
+  measured_at: string;
+  data: {
+    error?: string;
+    perf?: number;
+    seo?: number;
+    a11y?: number;
+    bp?: number;
+    lcp_ms?: number;
+    cls?: number;
+    tbt_ms?: number;
+    fcp_ms?: number;
+    weight_kb?: number;
+    requests?: number;
+    opps?: { id: string; title: string; ms: number; kb: number }[];
+  };
+}
+export const getLabSpeed = () => fetchAll<LabSpeed>("lab_speed", (q) => q);
+export interface UxDevice {
+  site_id: string;
+  channel: "organic" | "all";
+  device: string;
+  range_days: number;
+  sessions: number;
+  engaged_sessions: number;
+  users: number;
+  avg_duration: number;
+  key_events: number;
+}
+export const getUxDevice = () => fetchAll<UxDevice>("ux_device", (q) => q);
+export interface TechCrawlRow {
+  site_id: string;
+  url: string;
+  status_code: number | null;
+  redirected: boolean | null;
+  canonical: string | null;
+  noindex: boolean | null;
+  has_schema: boolean | null;
+  has_viewport: boolean | null;
+  word_count: number | null;
+  img_total: number | null;
+  img_no_alt: number | null;
+  crawled_at: string | null;
+}
+export const getTechCrawl = () =>
+  fetchAll<TechCrawlRow>(
+    "onpage_pages",
+    (q) => q.not("crawled_at", "is", null),
+    "site_id,url,status_code,redirected,canonical,noindex,has_schema,has_viewport,word_count,img_total,img_no_alt,crawled_at",
+  );
