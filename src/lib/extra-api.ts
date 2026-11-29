@@ -101,3 +101,28 @@ export interface LeadUsers {
 }
 export const getLeadUsers = () =>
   fetchAll<LeadUsers>("organic_lead_users", (q) => q);
+
+export interface AiReferralRow {
+  site_id: string;
+  metric_date: string;
+  source: string;
+  landing_page: string;
+  sessions: number;
+  engaged_sessions: number;
+  key_events: number;
+}
+export const getAiReferrals = (since: string) =>
+  fetchAll<AiReferralRow>("ai_referral_daily", (q) => q.gte("metric_date", since));
+export interface AiReadiness {
+  site_id: string;
+  checked_at: string;
+  robots_found: boolean;
+  bots: Record<string, string>;
+  llms_txt: boolean;
+  sitemap_in_robots: boolean;
+  bot_fetch: Record<string, number>;
+  pages_checked: number;
+  pages_schema: number;
+  pages_rich: number;
+}
+export const getAiReadiness = () => fetchAll<AiReadiness>("ai_readiness", (q) => q);

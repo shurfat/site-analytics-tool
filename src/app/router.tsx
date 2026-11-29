@@ -33,6 +33,11 @@ const OrganicPage = lazy(() =>
     default: m.OrganicPage,
   })),
 );
+const AiVisibilityPage = lazy(() =>
+  import("@/features/ai/AiVisibilityPage").then((m) => ({
+    default: m.AiVisibilityPage,
+  })),
+);
 const ProblemsPage = lazy(() =>
   import("@/features/problems/ProblemsPage").then((m) => ({
     default: m.ProblemsPage,
@@ -149,6 +154,7 @@ export const router = createBrowserRouter(
             { path: "/sites/:siteId", element: <SiteDetailPage /> },
             { path: "/organic", element: <OrganicPage /> },
             { path: "/problems", element: <ProblemsPage /> },
+            { path: "/ai", element: <AiVisibilityPage /> },
             { path: "/sync-runs", element: <SyncRunsPage /> },
             { path: "/system", element: <SystemPage /> },
             { path: "/settings/security", element: <SecuritySettingsPage /> },
