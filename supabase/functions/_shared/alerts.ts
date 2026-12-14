@@ -46,6 +46,22 @@ export const TRAFFIC_MIN_PREVIOUS = 50;
 export const SYNC_FAILURE_THRESHOLD = 3;
 export const INDEXING_ISSUE_THRESHOLD = 5;
 
+/**
+ * Search Console keeps revising its most recent days: at the 04:00 UTC sync the
+ * newest 2-3 days are often missing or partial. A comparison window that ends on
+ * a day like that undercounts the current week and reads as a drop while traffic
+ * is flat - that is what produced the Dec 2026 false "clicks down" alerts
+ * (hout 8 Dec, alnahlalarabi 10 Dec, nourbalsam 13 Dec). So the compared window
+ * ends this many days before the newest stored row.
+ */
+export const GSC_SETTLE_DAYS = 2;
+
+/** Newest row older than this means the sync is broken, not the traffic. */
+export const GSC_MAX_STALE_DAYS = 5;
+
+/** Days of search_daily the alert run must load: 14 compared days + slack. */
+export const ALERT_LOOKBACK_DAYS = 14 + GSC_SETTLE_DAYS + GSC_MAX_STALE_DAYS;
+
 const DAY = 86_400_000;
 
 function utcDate(d: Date): string {
@@ -67,19 +83,31 @@ export function detectTrafficDrop(
   daily: DailyClicks[],
   now: Date,
 ): AlertCandidate | null {
-  const end = new Date(now.getTime() - DAY); // last complete UTC day
-  const endStr = utcDate(end);
-  const curStart = utcDate(new Date(end.getTime() - 6 * DAY));
-  const prevEnd = utcDate(new Date(end.getTime() - 7 * DAY));
-  const prevStart = utcDate(new Date(end.getTime() - 13 * DAY));
+  const clicks = new Map<string, number>();
+  for (const r of daily) {
+    const day = String(r.metric_date).slice(0, 10);
+    clicks.set(day, (clicks.get(day) ?? 0) + r.clicks);
+  }
+  if (clicks.size === 0) return null;
+
+  // Anchor the comparison on the newest settled day we actually hold, not on
+  // the wall clock: GSC has not published the last 2-3 days yet.
+  const latest = [...clicks.keys()].sort().at(-1) as string;
+  if (latest < utcDate(new Date(now.getTime() - GSC_MAX_STALE_DAYS * DAY)))
+    return null;
+
+  const endMs = Date.parse(`${latest}T00:00:00Z`) - GSC_SETTLE_DAYS * DAY;
+  const endStr = utcDate(new Date(endMs));
 
   let current = 0;
   let previous = 0;
-  for (const r of daily) {
-    if (r.metric_date >= curStart && r.metric_date <= endStr)
-      current += r.clicks;
-    else if (r.metric_date >= prevStart && r.metric_date <= prevEnd)
-      previous += r.clicks;
+  for (let i = 0; i < 14; i++) {
+    const day = utcDate(new Date(endMs - (13 - i) * DAY));
+    const value = clicks.get(day);
+    // A missing day is a hole in the data, not zero traffic: never judge on it.
+    if (value === undefined) return null;
+    if (i < 7) previous += value;
+    else current += value;
   }
   if (previous < TRAFFIC_MIN_PREVIOUS) return null;
   const drop = (previous - current) / previous;

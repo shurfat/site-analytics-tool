@@ -9,6 +9,7 @@ import { normalizeError } from "../_shared/errors.ts";
 import { json } from "../_shared/response.ts";
 import { utcDateMinus } from "../_shared/range.ts";
 import {
+  ALERT_LOOKBACK_DAYS,
   buildDigest,
   detectAlerts,
   type AlertCandidate,
@@ -77,7 +78,7 @@ Deno.serve(async (req) => {
           .select("metric_date,clicks")
           .eq("site_id", site.id)
           .eq("engine", "google")
-          .gte("metric_date", utcDateMinus(14, now)),
+          .gte("metric_date", utcDateMinus(ALERT_LOOKBACK_DAYS, now)),
         admin
           .from("uptime_checks")
           .select("checked_at,ok")
