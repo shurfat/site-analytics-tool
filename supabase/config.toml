@@ -110,3 +110,6 @@ verify_jwt = false
 
 [analytics]
 enabled = false
+
+[functions.scheduled-reports]
+verify_jwt = false

@@ -38,6 +38,16 @@ const AiVisibilityPage = lazy(() =>
     default: m.AiVisibilityPage,
   })),
 );
+const ReportsPage = lazy(() =>
+  import("@/features/reports/ReportsPage").then((m) => ({
+    default: m.ReportsPage,
+  })),
+);
+const PublicReportPage = lazy(() =>
+  import("@/features/reports/PublicReportPage").then((m) => ({
+    default: m.PublicReportPage,
+  })),
+);
 const ChannelsPage = lazy(() =>
   import("@/features/channels/ChannelsPage").then((m) => ({
     default: m.ChannelsPage,
@@ -141,6 +151,14 @@ export const router = createBrowserRouter(
       children: [{ path: "/login", element: <LoginPage /> }],
     },
     { path: "/reset-password", element: <ResetPasswordPage /> },
+    {
+      path: "/r/:token",
+      element: (
+        <Suspense fallback={demoFallback}>
+          <PublicReportPage />
+        </Suspense>
+      ),
+    },
     { path: "/not-authorized", element: <NotAuthorizedPage /> },
 
     // MFA flow (session required, aal2 not yet) --------------------------------
@@ -166,6 +184,7 @@ export const router = createBrowserRouter(
             { path: "/problems", element: <ProblemsPage /> },
             { path: "/ai", element: <AiVisibilityPage /> },
             { path: "/channels", element: <ChannelsPage /> },
+            { path: "/reports", element: <ReportsPage /> },
             { path: "/technical", element: <TechnicalPage /> },
             { path: "/sync-runs", element: <SyncRunsPage /> },
             { path: "/system", element: <SystemPage /> },
