@@ -2,6 +2,11 @@ import { SyncError, codeForStatus, isRetryableStatus } from "./errors.ts";
 import { fetchWithRetry } from "./http.ts";
 import { getGoogleAccessToken } from "./google-auth.ts";
 import {
+  fetchChannelReport,
+  normalizeChannelReport,
+  replaceChannelRows,
+} from "./channels.ts";
+import {
   GA4_METRICS,
   PREMIUM_COUNTRIES,
   normalizeGa4Rows,
@@ -135,12 +140,45 @@ export const ga4Adapter: SyncAdapter = async ({
     partial = true;
   }
 
+  // Best-effort: the channel split behind the Channels page. A failure here must
+  // not lose the daily aggregate or fail the whole sync run.
+  let channelsFailed = false;
+  let channelsError = "";
+  try {
+    const channelReport = await fetchChannelReport(
+      token,
+      site.ga4_property_id,
+      startDate,
+      endDate,
+    );
+    const channelRows = normalizeChannelReport(
+      channelReport,
+      site.id,
+      new Date().toISOString(),
+    );
+    await replaceChannelRows(
+      admin,
+      site.id,
+      startDate,
+      endDate,
+      channelRows,
+    );
+  } catch (err) {
+    channelsFailed = true;
+    channelsError = err instanceof Error ? err.message : JSON.stringify(err);
+  }
+
   return {
     rowsFetched: report.rows?.length ?? 0,
     rowsWritten: rows.length,
     partial,
     rangeStart: startDate,
     rangeEnd: endDate,
-    metadata: { provider: "ga4", premiumSessionsFailed: partial },
+    metadata: {
+      provider: "ga4",
+      premiumSessionsFailed: partial,
+      channelsFailed,
+      channelsError: channelsError.slice(0, 200),
+    },
   };
 };
