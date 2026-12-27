@@ -73,6 +73,51 @@ interface Payload {
   total_sessions: number;
 }
 
+// Blocks in display order. Captions and visibility are the owner's to change;
+// the numbers under them are rebuilt every run.
+const BLOCKS = [
+  { id: "metrics", caption: "الملخص" },
+  { id: "channels", caption: "الجلسات حسب القناة" },
+  { id: "events", caption: "الأحداث (واتساب، مكالمات، شراء، نماذج)" },
+  { id: "queries", caption: "أعلى الاستعلامات" },
+  { id: "pages", caption: "أعلى الصفحات" },
+];
+
+/**
+ * A regeneration refreshes the numbers and keeps everything the owner wrote:
+ * title, intro, block captions, hidden blocks and his own sections. Each part
+ * says whether it is generated or manual so the page can label it.
+ */
+// deno-lint-ignore no-explicit-any
+function buildDoc(p: Payload, prev: any, scheduleName: string) {
+  // deno-lint-ignore no-explicit-any
+  const prevBlocks = new Map<string, any>(
+    // deno-lint-ignore no-explicit-any
+    (prev?.blocks ?? []).map((b: any) => [b.id, b]),
+  );
+  return {
+    version: 1,
+    title: prev?.title || `${p.site} — ${scheduleName}`,
+    intro: prev?.intro ?? "",
+    site: p.site,
+    domain: p.domain,
+    period: { start: p.period_start, end: p.period_end },
+    blocks: BLOCKS.map((b) => ({
+      id: b.id,
+      kind: b.id,
+      caption: prevBlocks.get(b.id)?.caption ?? b.caption,
+      hidden: prevBlocks.get(b.id)?.hidden ?? false,
+      source: "generated",
+    })),
+    // deno-lint-ignore no-explicit-any
+    sections: (prev?.sections ?? []).map((sec: any) => ({
+      ...sec,
+      source: "manual",
+    })),
+    data: p,
+  };
+}
+
 function esc(t: string): string {
   return t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 }
@@ -367,6 +412,15 @@ Deno.serve(async (req) => {
         total_sessions: totalSessions,
       };
 
+      const { data: prevRows } = await admin
+        .from("reports")
+        .select("doc")
+        .eq("schedule_id", schedule.id)
+        .not("doc", "is", null)
+        .order("created_at", { ascending: false })
+        .limit(1);
+      const doc = buildDoc(payload, prevRows?.[0]?.doc ?? null, schedule.name);
+
       const html = renderHtml(payload, schedule.name);
       const token = crypto.randomUUID().replace(/-/g, "") + crypto.randomUUID().slice(0, 8);
 
@@ -380,11 +434,17 @@ Deno.serve(async (req) => {
           token,
           html,
           payload,
+          doc,
         })
         .select("id,token")
         .single();
       if (insertError) throw new Error(insertError.message);
 
+      await admin.from("report_versions").insert({
+        report_id: report.id,
+        doc,
+        note: "generated",
+      });
       await admin.from("report_runs").insert({
         schedule_id: schedule.id,
         started_at: startedAt,
