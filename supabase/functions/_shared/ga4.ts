@@ -2,7 +2,9 @@ import { SyncError, codeForStatus, isRetryableStatus } from "./errors.ts";
 import { fetchWithRetry } from "./http.ts";
 import { getGoogleAccessToken } from "./google-auth.ts";
 import {
+  channelEventReportBody,
   fetchChannelReport,
+  normalizeChannelEvents,
   normalizeChannelReport,
   replaceChannelRows,
 } from "./channels.ts";
@@ -151,18 +153,30 @@ export const ga4Adapter: SyncAdapter = async ({
       startDate,
       endDate,
     );
-    const channelRows = normalizeChannelReport(
-      channelReport,
+    const updatedAt = new Date().toISOString();
+    const channelRows = normalizeChannelReport(channelReport, site.id, updatedAt);
+    // Per-event counts (WhatsApp, calls, purchases, forms) for the same window.
+    const eventsUrl = `https://analyticsdata.googleapis.com/v1beta/properties/${encodeURIComponent(
+      site.ga4_property_id,
+    )}:runReport`;
+    const eventsRes = await fetchWithRetry(eventsUrl, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(channelEventReportBody(startDate, endDate)),
+    });
+    if (!eventsRes.ok) throw new Error(`GA4 events report HTTP ${eventsRes.status}`);
+    const eventRows = normalizeChannelEvents(
+      (await eventsRes.json()) as Ga4Report,
       site.id,
-      new Date().toISOString(),
+      updatedAt,
     );
-    await replaceChannelRows(
-      admin,
-      site.id,
-      startDate,
-      endDate,
-      channelRows,
-    );
+    await replaceChannelRows(admin, site.id, startDate, endDate, {
+      ...channelRows,
+      events: eventRows,
+    });
   } catch (err) {
     channelsFailed = true;
     channelsError = err instanceof Error ? err.message : JSON.stringify(err);

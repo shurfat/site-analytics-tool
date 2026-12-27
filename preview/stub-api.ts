@@ -24,3 +24,17 @@ export async function getChannelDaily(since: string) {
 export async function getChannelLanding(since: string) {
   return landing.filter((r) => r.metric_date >= since);
 }
+
+export interface ChannelEventDay {
+  site_id: string;
+  metric_date: string;
+  channel: string;
+  event_name: string;
+  event_count: number;
+}
+
+const events = (data as unknown as { events: ChannelEventDay[] }).events ?? [];
+
+export async function getChannelEvents(since: string) {
+  return events.filter((r) => r.metric_date >= since);
+}

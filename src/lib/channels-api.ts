@@ -45,3 +45,16 @@ export const getChannelLanding = (since: string) =>
   fetchAll<ChannelLandingDay>("channel_landing_daily", (q) =>
     q.gte("metric_date", since).order("metric_date"),
   );
+
+export interface ChannelEventDay {
+  site_id: string;
+  metric_date: string;
+  channel: string;
+  event_name: string;
+  event_count: number;
+}
+
+export const getChannelEvents = (since: string) =>
+  fetchAll<ChannelEventDay>("channel_event_daily", (q) =>
+    q.gte("metric_date", since).order("metric_date"),
+  );

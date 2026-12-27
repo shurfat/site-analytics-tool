@@ -130,6 +130,79 @@ export function normalizeChannelReport(
   return { daily: [...daily.values()], landing: [...landing.values()] };
 }
 
+
+/** The events the Channels page breaks out day by day. */
+export const TRACKED_EVENTS = [
+  "whatsapp_click",
+  "call_click",
+  "purchase",
+  "form_submit",
+] as const;
+
+export interface ChannelEventRow {
+  site_id: string;
+  metric_date: string;
+  channel: string;
+  event_name: string;
+  event_count: number;
+  updated_at: string;
+}
+
+export function channelEventReportBody(startDate: string, endDate: string) {
+  return {
+    dateRanges: [{ startDate, endDate }],
+    dimensions: [
+      { name: "date" },
+      { name: "sessionDefaultChannelGroup" },
+      { name: "sessionSource" },
+      { name: "eventName" },
+    ],
+    metrics: [{ name: "eventCount" }],
+    dimensionFilter: {
+      filter: {
+        fieldName: "eventName",
+        inListFilter: { values: [...TRACKED_EVENTS] },
+      },
+    },
+    limit: MAX_ROWS,
+    keepEmptyRows: false,
+  };
+}
+
+export function normalizeChannelEvents(
+  report: Ga4Report,
+  siteId: string,
+  updatedAt: string,
+): ChannelEventRow[] {
+  const rows = new Map<string, ChannelEventRow>();
+  for (const row of report.rows ?? []) {
+    const [dateRaw, groupRaw, sourceRaw, eventRaw] = (row.dimensionValues ?? []).map(
+      (d) => d.value ?? "",
+    );
+    const date = isoDate(dateRaw);
+    const eventName = (eventRaw ?? "").trim();
+    if (!date || !eventName) continue;
+    const count = toInt(row.metricValues?.[0]?.value);
+    if (count <= 0) continue;
+    const channel = channelFor(groupRaw, sourceRaw);
+    const key = `${date}|${channel}|${eventName}`;
+    const existing = rows.get(key);
+    if (existing) {
+      existing.event_count += count;
+    } else {
+      rows.set(key, {
+        site_id: siteId,
+        metric_date: date,
+        channel,
+        event_name: eventName,
+        event_count: count,
+        updated_at: updatedAt,
+      });
+    }
+  }
+  return [...rows.values()];
+}
+
 export function channelReportBody(startDate: string, endDate: string) {
   return {
     dateRanges: [{ startDate, endDate }],
@@ -177,11 +250,16 @@ export async function replaceChannelRows(
   siteId: string,
   startDate: string,
   endDate: string,
-  rows: { daily: ChannelDailyRow[]; landing: ChannelLandingRow[] },
+  rows: {
+    daily: ChannelDailyRow[];
+    landing: ChannelLandingRow[];
+    events?: ChannelEventRow[];
+  },
 ): Promise<{ written: number }> {
   for (const [table, batch] of [
     ["channel_daily", rows.daily],
     ["channel_landing_daily", rows.landing],
+    ["channel_event_daily", rows.events ?? []],
   ] as const) {
     const { error: deleteError } = await admin
       .from(table)
@@ -194,5 +272,8 @@ export async function replaceChannelRows(
     const { error } = await admin.from(table).insert(batch);
     if (error) throw error;
   }
-  return { written: rows.daily.length + rows.landing.length };
+  return {
+    written:
+      rows.daily.length + rows.landing.length + (rows.events?.length ?? 0),
+  };
 }

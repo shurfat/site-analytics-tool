@@ -3,8 +3,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useSites } from "@/lib/hooks";
 import {
   getChannelDaily,
+  getChannelEvents,
   getChannelLanding,
   type ChannelDay,
+  type ChannelEventDay,
   type ChannelLandingDay,
 } from "@/lib/channels-api";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -22,6 +24,16 @@ const NAMED = [
   "Paid Search",
   "Paid Social",
 ];
+
+// The events the page breaks out day by day, in display order.
+const EVENTS = [
+  { key: "whatsapp_click", label: "WhatsApp" },
+  { key: "call_click", label: "Calls" },
+  { key: "purchase", label: "Purchases" },
+  { key: "form_submit", label: "Forms" },
+] as const;
+
+const NOT_TRACKED = "غير متسجل بعد";
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const PERIODS = [
@@ -42,6 +54,16 @@ function orderChannels(names: string[]): string[] {
   return [...known, ...rest];
 }
 
+/** "Sat 6 Dec" from a YYYY-MM-DD date, in UTC to match the stored dates. */
+function shortDay(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  return d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: "UTC",
+  });
+}
+
 export function ChannelsPage() {
   const sites = useSites();
   const [siteId, setSiteId] = useState("");
@@ -57,8 +79,12 @@ export function ChannelsPage() {
     queryKey: ["channel-landing", since],
     queryFn: () => getChannelLanding(since),
   });
+  const events = useQuery({
+    queryKey: ["channel-events", since],
+    queryFn: () => getChannelEvents(since),
+  });
 
-  const loaded = sites.data && daily.data && landing.data;
+  const loaded = sites.data && daily.data && landing.data && events.data;
   const site = useMemo(
     () => sites.data?.find((s) => s.id === siteId) ?? sites.data?.[0],
     [sites.data, siteId],
@@ -90,6 +116,38 @@ export function ChannelsPage() {
     };
   }, [site, daily.data]);
 
+  // Per day, per event, for the selected channel.
+  const eventView = useMemo(() => {
+    const empty = {
+      days: [] as {
+        date: string;
+        counts: Record<string, number>;
+      }[],
+      totals: {} as Record<string, number>,
+      present: {} as Record<string, boolean>,
+    };
+    if (!site || !channel || !events.data) return empty;
+    const byDay = new Map<string, Record<string, number>>();
+    const totals: Record<string, number> = {};
+    const present: Record<string, boolean> = {};
+    for (const r of events.data as ChannelEventDay[]) {
+      if (r.site_id !== site.id || r.channel !== channel) continue;
+      const count = Number(r.event_count);
+      present[r.event_name] = true;
+      totals[r.event_name] = (totals[r.event_name] ?? 0) + count;
+      const day = byDay.get(r.metric_date) ?? {};
+      day[r.event_name] = (day[r.event_name] ?? 0) + count;
+      byDay.set(r.metric_date, day);
+    }
+    return {
+      days: [...byDay.entries()]
+        .map(([date, counts]) => ({ date, counts }))
+        .sort((a, b) => (a.date < b.date ? 1 : -1)),
+      totals,
+      present,
+    };
+  }, [site, channel, events.data]);
+
   const pages = useMemo(() => {
     if (!site || !channel || !landing.data) return [];
     const acc = new Map<
@@ -112,7 +170,8 @@ export function ChannelsPage() {
     return [...acc.values()].sort((a, b) => b.sessions - a.sessions);
   }, [site, channel, landing.data]);
 
-  const err = daily.isError || landing.isError || sites.isError;
+  const err =
+    daily.isError || landing.isError || events.isError || sites.isError;
   const selected = rows.find((r) => r.channel === channel) ?? null;
 
   return (
@@ -166,6 +225,7 @@ export function ChannelsPage() {
           onRetry={() => {
             void daily.refetch();
             void landing.refetch();
+            void events.refetch();
           }}
         />
       )}
@@ -210,6 +270,9 @@ export function ChannelsPage() {
                             <td className="py-2 font-medium">
                               <span className="mr-1 inline-block h-2 w-2 rounded-full bg-primary/60 align-middle" />
                               {r.channel}
+                              <span className="ml-1 text-xs text-muted-foreground">
+                                {active ? "▾" : "▸"}
+                              </span>
                             </td>
                             <td className="px-2 text-right tabular-nums">
                               {formatNumber(r.sessions)}
@@ -255,10 +318,103 @@ export function ChannelsPage() {
                 Source: GA4 session default channel group. AI Assistant covers
                 sessions from chatgpt.com, chat.openai.com, gemini.google.com,
                 perplexity.ai, copilot.microsoft.com and claude.ai, and is kept
-                out of Organic Search.
+                out of Organic Search. Tap a channel for its events day by day.
               </p>
             </CardContent>
           </Card>
+
+          {selected && (
+            <Card>
+              <CardHeader>
+                <CardTitle>
+                  {selected.channel} — events per day
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                        <th className="py-2">Day</th>
+                        {EVENTS.map((e) => (
+                          <th
+                            key={e.key}
+                            className="px-2 pb-2 text-right align-bottom"
+                          >
+                            {eventView.present[e.key] ? (
+                              e.label
+                            ) : (
+                              <>
+                                {e.label}
+                                <span className="block text-[10px] font-normal leading-tight text-muted-foreground/80">
+                                  {NOT_TRACKED}
+                                </span>
+                              </>
+                            )}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {eventView.days.length === 0 && (
+                        <tr>
+                          <td
+                            colSpan={EVENTS.length + 1}
+                            className="py-4 text-sm text-muted-foreground"
+                          >
+                            No WhatsApp clicks, calls, purchases or form submits
+                            recorded on this channel in the period.
+                          </td>
+                        </tr>
+                      )}
+                      {eventView.days.map((d) => (
+                        <tr
+                          key={d.date}
+                          className="border-b border-border/50"
+                        >
+                          <td className="whitespace-nowrap py-1.5">
+                            {shortDay(d.date)}
+                          </td>
+                          {EVENTS.map((e) => (
+                            <td
+                              key={e.key}
+                              className="px-2 text-right tabular-nums"
+                            >
+                              {eventView.present[e.key]
+                                ? formatNumber(d.counts[e.key] ?? 0)
+                                : "—"}
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                    <tfoot>
+                      <tr className="text-sm font-medium">
+                        <td className="py-2">Total</td>
+                        {EVENTS.map((e) => (
+                          <td
+                            key={e.key}
+                            className="px-2 text-right tabular-nums"
+                          >
+                            {eventView.present[e.key]
+                              ? formatNumber(eventView.totals[e.key] ?? 0)
+                              : "—"}
+                          </td>
+                        ))}
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+                <p className="mt-3 text-xs text-muted-foreground">
+                  Counted from GA4 events on this channel: WhatsApp clicks,
+                  calls, purchases and form submits. «{NOT_TRACKED}» means the
+                  event does not exist on this site yet, so it is a tracking gap,
+                  not a zero. The key events column above counts every event GA4
+                  marks as a key event, which can include more than these four.
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
           {selected && (
             <Card>
