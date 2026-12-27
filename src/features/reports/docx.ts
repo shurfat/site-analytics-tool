@@ -33,13 +33,22 @@ function p(text: string, opts: { bold?: boolean; size?: number } = {}) {
   });
 }
 
+function decodePath(u: string): string {
+  const path = String(u ?? "").replace(/^https?:\/\/[^/]+/, "") || "/";
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
 function heading(text: string) {
   return new Paragraph({
     ...RTL,
     heading: HeadingLevel.HEADING_2,
     alignment: AlignmentType.RIGHT,
     spacing: { before: 240, after: 80 },
-    children: [new TextRun({ text, bold: true, size: 26, rightToLeft: true })],
+    children: [new TextRun({ text, bold: true, size: 26, rightToLeft: true, color: "111111" })],
   });
 }
 
@@ -65,7 +74,9 @@ export async function buildDocx(doc: ReportDoc): Promise<Blob> {
       ...RTL,
       heading: HeadingLevel.HEADING_1,
       alignment: AlignmentType.RIGHT,
-      children: [new TextRun({ text: doc.title, bold: true, size: 34, rightToLeft: true })],
+      children: [
+        new TextRun({ text: doc.title, bold: true, size: 34, rightToLeft: true, color: "111111" }),
+      ],
     }),
     p(`من ${doc.period.start} إلى ${doc.period.end} · ${doc.domain}`, { size: 18 }),
   ];
@@ -86,8 +97,8 @@ export async function buildDocx(doc: ReportDoc): Promise<Blob> {
     children.push(heading(b.caption));
     if (b.kind === "metrics") {
       children.push(
-        p(`نقرات من جوجل: ${nf(d.gsc.clicks)} (${deltaText(d.gsc.clicks, d.gsc_prev.clicks)})`),
-        p(`ظهور: ${nf(d.gsc.impressions)} (${deltaText(d.gsc.impressions, d.gsc_prev.impressions)})`),
+        p(`نقرات من جوجل: ${nf(d.gsc.clicks)} (\u200E${deltaText(d.gsc.clicks, d.gsc_prev.clicks)})`),
+        p(`ظهور: ${nf(d.gsc.impressions)} (\u200E${deltaText(d.gsc.impressions, d.gsc_prev.impressions)})`),
         p(`جلسات الموقع: ${nf(d.total_sessions)} · CTR ${(d.gsc.ctr * 100).toFixed(1)}% · ترتيب ${d.gsc.position.toFixed(1)}`),
       );
     } else if (b.kind === "channels") {
@@ -98,7 +109,7 @@ export async function buildDocx(doc: ReportDoc): Promise<Blob> {
             c.channel,
             nf(c.sessions),
             `${c.share.toFixed(1)}%`,
-            deltaText(c.sessions, c.prev),
+            `\u200E${deltaText(c.sessions, c.prev)}`,
           ]),
         ),
       );
@@ -121,7 +132,7 @@ export async function buildDocx(doc: ReportDoc): Promise<Blob> {
         table(
           ["الصفحة", "ظهور", "نقرات"],
           d.pages.map((x) => [
-            x.page.replace(/^https?:\/\/[^/]+/, "") || "/",
+            decodePath(x.page),
             nf(x.impressions),
             nf(x.clicks),
           ]),

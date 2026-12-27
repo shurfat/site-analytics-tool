@@ -34,6 +34,15 @@ function delta(cur: number, prev: number) {
   return `${d >= 0 ? "+" : ""}${d.toFixed(1)}%`;
 }
 
+function pageLabel(u: unknown): string {
+  const path = String(u ?? "").replace(/^https?:\/\/[^/]+/, "") || "/";
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
 function table(head: string[], rows: string[][]) {
   return `<table><thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${
     rows.length
@@ -93,7 +102,7 @@ function renderDoc(doc: any): string {
         ["الصفحة", "ظهور", "نقرات"],
         // deno-lint-ignore no-explicit-any
         (d.pages ?? []).map((x: any) => [
-          esc(String(x.page ?? "").replace(/^https?:\/\/[^/]+/, "") || "/"),
+          esc(pageLabel(x.page)),
           nf(x.impressions),
           nf(x.clicks),
         ]),
@@ -174,11 +183,17 @@ Deno.serve(async (req) => {
 
   const { data: rows } = await admin
     .from("reports")
-    .select("id, token, doc, payload, html, created_at, site_name, schedule_id, edited_at")
+    .select("id, token, doc, payload, html, created_at, site_id, schedule_id, edited_at")
     .eq("token", token)
     .limit(1);
   const row = rows?.[0];
   if (!row) return json({ error: "not found" }, 404);
+
+  const { data: siteRow } = await admin
+    .from("sites")
+    .select("name")
+    .eq("id", row.site_id)
+    .limit(1);
 
   // Read-only status call: lets the page decide whether to offer edit mode.
   if (!body.doc) {
@@ -187,7 +202,7 @@ Deno.serve(async (req) => {
       report: {
         doc: row.doc,
         payload: row.payload,
-        site_name: row.site_name,
+        site_name: siteRow?.[0]?.name ?? "",
         created_at: row.created_at,
         edited_at: row.edited_at,
       },

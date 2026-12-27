@@ -68,6 +68,15 @@ function Table({
   );
 }
 
+function pageLabel(u: string): string {
+  const path = String(u ?? "").replace(/^https?:\/\/[^/]+/, "") || "/";
+  try {
+    return decodeURIComponent(path);
+  } catch {
+    return path;
+  }
+}
+
 function BlockBody({ doc, kind }: { doc: ReportDoc; kind: string }) {
   const d = doc.data;
   if (kind === "metrics") {
@@ -78,7 +87,7 @@ function BlockBody({ doc, kind }: { doc: ReportDoc; kind: string }) {
         <div className="text-xs text-muted-foreground">{label}</div>
         <div className="text-lg font-semibold tabular-nums">{value}</div>
         <div className={`text-xs ${up === undefined ? "text-muted-foreground" : up ? "text-green-600" : "text-red-600"}`}>
-          {sub}
+          <span dir="ltr">{sub}</span>
         </div>
       </div>
     );
@@ -125,7 +134,7 @@ function BlockBody({ doc, kind }: { doc: ReportDoc; kind: string }) {
         head={["الصفحة", "ظهور", "نقرات"]}
         rows={d.pages.map((x) => [
           <span dir="ltr" className="text-xs">
-            {x.page.replace(/^https?:\/\/[^/]+/, "").slice(0, 60) || "/"}
+            {pageLabel(x.page).slice(0, 60)}
           </span>,
           nf(x.impressions),
           nf(x.clicks),
@@ -227,7 +236,7 @@ export function ReportView({ doc, editing = false, onChange }: Props) {
               <div className="flex items-center gap-2">
                 {editing ? (
                   <input
-                    className={`${input} max-w-xs`}
+                    className={`${input} min-w-0 flex-1`}
                     value={b.caption}
                     onChange={(e) => updateBlock(b.id, { caption: e.target.value })}
                   />
