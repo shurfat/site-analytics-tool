@@ -140,6 +140,8 @@ export const TRACKED_EVENTS = [
   // Fetched so a site that records its forms under another name can be counted
   // as a form submission for that site only (see FORM_EVENT_ALIASES).
   "submitform",
+  // Intent only: someone started filling a form. Never counted as a submission.
+  "form_start",
 ] as const;
 
 /**

@@ -31,6 +31,8 @@ const EVENTS = [
   { key: "call_click", label: "Calls" },
   { key: "purchase", label: "Purchases" },
   { key: "form_submit", label: "Forms" },
+  // Intent only, never a submission and never counted as a lead.
+  { key: "form_start", label: "بدأ يكتب\nفي الفورم" },
 ] as const;
 
 const NOT_TRACKED = "غير متسجل بعد";
@@ -340,21 +342,21 @@ export function ChannelsPage() {
               </CardHeader>
               <CardContent>
                 <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
+                  <table className="w-full table-fixed text-sm md:table-auto">
                     <thead>
                       <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                        <th className="py-2">Day</th>
+                        <th className="w-16 py-2">Day</th>
                         {EVENTS.map((e) => (
                           <th
                             key={e.key}
-                            className="px-2 pb-2 text-right align-bottom"
+                            className="max-w-[130px] whitespace-normal break-words px-2 pb-2 text-right align-bottom"
                           >
                             {eventView.present[e.key] ? (
-                              e.label
+                              <span className="block whitespace-pre-line">{e.label}</span>
                             ) : (
                               <>
-                                {e.label}
-                                <span className="block text-[10px] font-normal leading-tight text-muted-foreground/80">
+                                <span className="block whitespace-pre-line">{e.label}</span>
+                                <span className="mt-0.5 block text-[11px] font-normal leading-[1.4] text-muted-foreground/80">
                                   {NOT_TRACKED}
                                 </span>
                               </>
@@ -404,9 +406,13 @@ export function ChannelsPage() {
                             key={e.key}
                             className="px-2 text-right tabular-nums"
                           >
-                            {eventView.present[e.key]
-                              ? formatNumber(eventView.totals[e.key] ?? 0)
-                              : "—"}
+                            {eventView.present[e.key] ? (
+                              formatNumber(eventView.totals[e.key] ?? 0)
+                            ) : (
+                              <span className="whitespace-nowrap text-[11px] font-normal text-muted-foreground">
+                                {NOT_TRACKED}
+                              </span>
+                            )}
                           </td>
                         ))}
                       </tr>
