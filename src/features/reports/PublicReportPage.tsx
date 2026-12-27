@@ -50,7 +50,6 @@ export function PublicReportPage() {
     <iframe
       title="Report"
       srcDoc={html}
-      sandbox=""
       className="h-screen w-full border-0"
     />
   );
