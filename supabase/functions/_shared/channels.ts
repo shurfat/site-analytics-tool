@@ -137,7 +137,19 @@ export const TRACKED_EVENTS = [
   "call_click",
   "purchase",
   "form_submit",
+  // Fetched so a site that records its forms under another name can be counted
+  // as a form submission for that site only (see FORM_EVENT_ALIASES).
+  "submitform",
 ] as const;
+
+/**
+ * Sites whose contact forms fire a differently named event, agreed site by
+ * site. Anything not listed here is left alone: an alias is never applied
+ * globally, and form_start is deliberately not treated as a submission.
+ */
+export const FORM_EVENT_ALIASES: Record<string, string> = {
+  "scopeagency.sa": "submitform",
+};
 
 export interface ChannelEventRow {
   site_id: string;
@@ -173,6 +185,7 @@ export function normalizeChannelEvents(
   report: Ga4Report,
   siteId: string,
   updatedAt: string,
+  formAlias?: string,
 ): ChannelEventRow[] {
   const rows = new Map<string, ChannelEventRow>();
   for (const row of report.rows ?? []) {
@@ -180,7 +193,9 @@ export function normalizeChannelEvents(
       (d) => d.value ?? "",
     );
     const date = isoDate(dateRaw);
-    const eventName = (eventRaw ?? "").trim();
+    const rawEvent = (eventRaw ?? "").trim();
+    const eventName =
+      formAlias && rawEvent === formAlias ? "form_submit" : rawEvent;
     if (!date || !eventName) continue;
     const count = toInt(row.metricValues?.[0]?.value);
     if (count <= 0) continue;

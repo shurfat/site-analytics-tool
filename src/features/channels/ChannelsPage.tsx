@@ -35,6 +35,14 @@ const EVENTS = [
 
 const NOT_TRACKED = "غير متسجل بعد";
 
+// Sites whose forms fire a differently named event, agreed site by site. The
+// sync folds that event into form_submit for the site only; the note below says
+// so on screen, so the number is never read as a form_submit event.
+const FORM_ALIAS_NOTE: Record<string, string> = {
+  "scopeagency.sa":
+    "On this site the Forms column counts the submitform event, which is what its contact forms fire. It is not a form_submit event.",
+};
+
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const PERIODS = [
   { days: 28, label: "Last 28 days" },
@@ -405,6 +413,11 @@ export function ChannelsPage() {
                     </tfoot>
                   </table>
                 </div>
+                {site.domain && FORM_ALIAS_NOTE[site.domain] && (
+                  <p className="mt-2 text-xs text-amber-700 dark:text-amber-500">
+                    {FORM_ALIAS_NOTE[site.domain]}
+                  </p>
+                )}
                 <p className="mt-3 text-xs text-muted-foreground">
                   Counted from GA4 events on this channel: WhatsApp clicks,
                   calls, purchases and form submits. «{NOT_TRACKED}» means the

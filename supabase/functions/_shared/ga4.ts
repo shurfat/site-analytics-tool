@@ -3,6 +3,7 @@ import { fetchWithRetry } from "./http.ts";
 import { getGoogleAccessToken } from "./google-auth.ts";
 import {
   channelEventReportBody,
+  FORM_EVENT_ALIASES,
   fetchChannelReport,
   normalizeChannelEvents,
   normalizeChannelReport,
@@ -172,6 +173,7 @@ export const ga4Adapter: SyncAdapter = async ({
       (await eventsRes.json()) as Ga4Report,
       site.id,
       updatedAt,
+      FORM_EVENT_ALIASES[site.domain],
     );
     await replaceChannelRows(admin, site.id, startDate, endDate, {
       ...channelRows,
