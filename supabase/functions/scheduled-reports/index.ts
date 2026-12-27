@@ -414,7 +414,7 @@ Deno.serve(async (req) => {
 
       const { data: prevRows } = await admin
         .from("reports")
-        .select("doc")
+        .select("doc, edited_at")
         .eq("schedule_id", schedule.id)
         .not("doc", "is", null)
         .order("created_at", { ascending: false })
@@ -435,6 +435,8 @@ Deno.serve(async (req) => {
           html,
           payload,
           doc,
+          // The manual parts came from the previous report; keep its edit stamp.
+          edited_at: prevRows?.[0]?.edited_at ?? null,
         })
         .select("id,token")
         .single();

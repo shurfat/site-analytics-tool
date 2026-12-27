@@ -107,7 +107,10 @@ function BlockBody({ doc, kind }: { doc: ReportDoc; kind: string }) {
           c.channel,
           nf(c.sessions),
           `${c.share.toFixed(1)}%`,
-          `${deltaUp(c.sessions, c.prev) ? "▲" : "▼"} ${deltaText(c.sessions, c.prev)}`,
+          <span className="inline-flex items-center gap-1">
+            <span>{deltaUp(c.sessions, c.prev) ? "▲" : "▼"}</span>
+            <span dir="ltr">{deltaText(c.sessions, c.prev)}</span>
+          </span>,
         ])}
       />
     );
